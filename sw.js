@@ -1,4 +1,5 @@
-const CACHE_NAME = "duka-pos-v2";
+
+const CACHE_NAME = "duka-pos-v3";
 const ASSETS = [
   "./",
   "./index.html",
