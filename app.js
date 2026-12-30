@@ -29,33 +29,36 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
-// PWA Install Prompt Handler
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  document.getElementById("installBtn").classList.remove("hidden");
+  const btn = document.getElementById("installBtn");
+  if (btn) btn.classList.remove("hidden");
 });
 
-document.getElementById("installBtn").addEventListener("click", async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice;
-  deferredPrompt = null;
-  document.getElementById("installBtn").classList.add("hidden");
-});
+const installBtn = document.getElementById("installBtn");
+if (installBtn) {
+  installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.classList.add("hidden");
+  });
+}
 
 function switchTab(tabName, btn) {
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById("tab-" + tabName).classList.add("active");
-  btn.classList.add("active");
+  const target = document.getElementById("tab-" + tabName);
+  if (target) target.classList.add("active");
+  if (btn) btn.classList.add("active");
   renderAll();
 }
 
 function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
 function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
 
-// DASHBOARD & SALES
 function renderDashboard() {
   const today = todayStr();
   const todaysSales = state.sales.filter(s => s.date === today);
@@ -78,28 +81,26 @@ function renderDashboard() {
 
   const list = document.getElementById("todaySalesList");
   if (todaysSales.length === 0) {
-    list.innerHTML = `<p class="muted">No sales recorded today yet.</p>`;
+    list.innerHTML = '<p class="muted">No sales recorded today yet.</p>';
     return;
   }
 
   list.innerHTML = todaysSales.slice().reverse().map(s => {
     const methodLabel = s.method === "M-Pesa" ? "Till" : s.method;
-    return `
-      <div class="item-row">
-        <div class="item-info">
-          <h4>${s.itemName} (x${s.qty})</h4>
-          <p>${s.time} • ${methodLabel} • Profit: KSh ${s.profit}</p>
-        </div>
-        <strong>KSh ${s.total.toLocaleString()}</strong>
-      </div>
-    `;
+    return '<div class="item-row">' +
+      '<div class="item-info">' +
+        '<h4>' + s.itemName + ' (x' + s.qty + ')</h4>' +
+        '<p>' + s.time + ' • ' + methodLabel + ' • Profit: KSh ' + s.profit + '</p>' +
+      '</div>' +
+      '<strong>KSh ' + s.total.toLocaleString() + '</strong>' +
+    '</div>';
   }).join("");
 }
 
 function openSaleModal() {
   const select = document.getElementById("saleItemSelect");
   select.innerHTML = state.items.map(i =>
-    `<option value="${i.id}">${i.name} — KSh ${i.sellPrice} (${i.stock} left)</option>`
+    '<option value="' + i.id + '">' + i.name + ' — KSh ' + i.sellPrice + ' (' + i.stock + ' left)</option>'
   ).join("");
   document.getElementById("saleQty").value = 1;
   updateSalePreview();
@@ -144,7 +145,6 @@ function submitSale() {
   renderAll();
 }
 
-// INVENTORY (EDITABLE ITEMS)
 function setCatFilter(cat, btn) {
   activeCat = cat;
   document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
@@ -164,27 +164,25 @@ function renderInventory() {
 
   const list = document.getElementById("inventoryList");
   if (filtered.length === 0) {
-    list.innerHTML = `<p class="muted">No matching shop items found.</p>`;
+    list.innerHTML = '<p class="muted">No matching shop items found.</p>';
     return;
   }
 
   list.innerHTML = filtered.map(item => {
     const isLow = item.stock <= item.minStock;
-    return `
-      <div class="item-row">
-        <div class="item-info">
-          <h4>${item.name}</h4>
-          <p>Sell: <strong>KSh ${item.sellPrice}</strong> (Buy: ${item.buyPrice}) • ${item.category}</p>
-          <p class="${isLow ? 'stock-warn' : ''}">Stock: ${item.stock} pcs ${isLow ? '⚠️ Low' : ''}</p>
-        </div>
-        <div class="item-actions">
-          <button class="qty-btn" onclick="adjustStock(${item.id}, -1)">-</button>
-          <button class="qty-btn" onclick="adjustStock(${item.id}, 1)">+</button>
-          <button class="edit-btn" onclick="openItemModal(${item.id})">Edit</button>
-          <button class="del-btn" onclick="deleteItem(${item.id})">✕</button>
-        </div>
-      </div>
-    `;
+    return '<div class="item-row">' +
+      '<div class="item-info">' +
+        '<h4>' + item.name + '</h4>' +
+        '<p>Sell: <strong>KSh ' + item.sellPrice + '</strong> (Buy: ' + item.buyPrice + ') • ' + item.category + '</p>' +
+        '<p class="' + (isLow ? 'stock-warn' : '') + '">Stock: ' + item.stock + ' pcs ' + (isLow ? '⚠️ Low' : '') + '</p>' +
+      '</div>' +
+      '<div class="item-actions">' +
+        '<button class="qty-btn" onclick="adjustStock(' + item.id + ', -1)">-</button>' +
+        '<button class="qty-btn" onclick="adjustStock(' + item.id + ', 1)">+</button>' +
+        '<button class="edit-btn" onclick="openItemModal(' + item.id + ')">Edit</button>' +
+        '<button class="del-btn" onclick="deleteItem(' + item.id + ')">✕</button>' +
+      '</div>' +
+    '</div>';
   }).join("");
 }
 
@@ -249,7 +247,6 @@ function deleteItem(id) {
   renderAll();
 }
 
-// DENI & EXPENSES
 function renderDeniAndExpenses() {
   const totalDeni = state.deni.reduce((sum, d) => sum + d.amount, 0);
   const today = todayStr();
@@ -261,10 +258,6 @@ function renderDeniAndExpenses() {
 
   const deniList = document.getElementById("deniList");
   deniList.innerHTML = state.deni.length === 0
-    ? `<p class="muted">No pending customer deni.</p>`
-    : state.deni.map(d => `
-      <div class="item-row">
-        <div class="item-info">
-          <h4>${d.customer} — KSh ${d.amount.toLocaleString()}</h4>
-          <p>${d.note} • ${d.date}</p>
-        </div>
+    ? '<p class="muted">No pending customer deni.</p>'
+    : state.deni.map(d =>
+      '<div class="item-row">' +
