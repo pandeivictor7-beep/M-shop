@@ -1,3 +1,4 @@
+
 const STORAGE_KEY = "duka_la_bidhaa_v2";
 
 const defaultData = {
@@ -58,20 +59,20 @@ function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
 function renderDashboard() {
   const today = todayStr();
   const todaysSales = state.sales.filter(s => s.date === today);
-  let rev = 0, profit = 0, qtyTotal = 0, mpesa = 0, cash = 0;
+  let rev = 0, profit = 0, qtyTotal = 0, till = 0, cash = 0;
 
   todaysSales.forEach(s => {
     rev += s.total;
     profit += s.profit;
     qtyTotal += s.qty;
-    if (s.method === "M-Pesa") mpesa += s.total;
+    if (s.method === "Till" || s.method === "M-Pesa") till += s.total;
     else cash += s.total;
   });
 
   document.getElementById("dashRevenue").textContent = "KSh " + rev.toLocaleString();
   document.getElementById("dashProfit").textContent = "KSh " + profit.toLocaleString();
   document.getElementById("dashItemsSold").textContent = qtyTotal;
-  document.getElementById("dashMpesa").textContent = "KSh " + mpesa.toLocaleString();
+  document.getElementById("dashTill").textContent = "KSh " + till.toLocaleString();
   document.getElementById("dashCash").textContent = "KSh " + cash.toLocaleString();
   document.getElementById("txCountBadge").textContent = todaysSales.length + " sales";
 
@@ -81,15 +82,18 @@ function renderDashboard() {
     return;
   }
 
-  list.innerHTML = todaysSales.slice().reverse().map(s => `
-    <div class="item-row">
-      <div class="item-info">
-        <h4>${s.itemName} (x${s.qty})</h4>
-        <p>${s.time} • ${s.method} • Profit: KSh ${s.profit}</p>
+  list.innerHTML = todaysSales.slice().reverse().map(s => {
+    const methodLabel = s.method === "M-Pesa" ? "Till" : s.method;
+    return `
+      <div class="item-row">
+        <div class="item-info">
+          <h4>${s.itemName} (x${s.qty})</h4>
+          <p>${s.time} • ${methodLabel} • Profit: KSh ${s.profit}</p>
+        </div>
+        <strong>KSh ${s.total.toLocaleString()}</strong>
       </div>
-      <strong>KSh ${s.total.toLocaleString()}</strong>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 function openSaleModal() {
@@ -262,168 +266,3 @@ function renderDeniAndExpenses() {
       <div class="item-row">
         <div class="item-info">
           <h4>${d.customer} — KSh ${d.amount.toLocaleString()}</h4>
-          <p>${d.note} • ${d.date}</p>
-        </div>
-        <button class="btn-small" onclick="settleDeni(${d.id})">Mark Paid</button>
-      </div>
-    `).join("");
-
-  const expList = document.getElementById("expenseList");
-  expList.innerHTML = todaysExp.length === 0
-    ? `<p class="muted">No expenses recorded today.</p>`
-    : todaysExp.map(e => `
-      <div class="item-row">
-        <div class="item-info">
-          <h4>${e.title}</h4>
-          <p>${e.date}</p>
-        </div>
-        <strong>KSh ${e.amount.toLocaleString()}</strong>
-      </div>
-    `).join("");
-}
-
-function openDeniModal() { openModal("deniModal"); }
-function saveDeni() {
-  const customer = document.getElementById("deniCustomer").value.trim();
-  const amount = Number(document.getElementById("deniAmount").value);
-  const note = document.getElementById("deniNote").value.trim() || "Shop items";
-  if (!customer || amount <= 0) return alert("Enter customer name and amount.");
-  state.deni.push({ id: Date.now(), customer, amount, note, date: todayStr() });
-  document.getElementById("deniCustomer").value = "";
-  document.getElementById("deniAmount").value = "";
-  document.getElementById("deniNote").value = "";
-  saveState();
-  closeModal("deniModal");
-  renderAll();
-}
-
-function settleDeni(id) {
-  state.deni = state.deni.filter(d => d.id !== id);
-  saveState();
-  renderAll();
-}
-
-function openExpenseModal() { openModal("expenseModal"); }
-function saveExpense() {
-  const title = document.getElementById("expTitle").value.trim();
-  const amount = Number(document.getElementById("expAmount").value);
-  if (!title || amount <= 0) return alert("Enter expense title and amount.");
-  state.expenses.push({ id: Date.now(), title, amount, date: todayStr() });
-  document.getElementById("expTitle").value = "";
-  document.getElementById("expAmount").value = "";
-  saveState();
-  closeModal("expenseModal");
-  renderAll();
-}
-
-// DAILY CLOSING STOCK & SALES ARCHIVE
-function renderClosing() {
-  const today = todayStr();
-  const todaysSales = state.sales.filter(s => s.date === today);
-  const todaysExp = state.expenses.filter(e => e.date === today);
-  const totalSales = todaysSales.reduce((a, b) => a + b.total, 0);
-  const totalProfit = todaysSales.reduce((a, b) => a + b.profit, 0);
-  const totalExp = todaysExp.reduce((a, b) => a + b.amount, 0);
-  const totalUnits = state.items.reduce((a, b) => a + b.stock, 0);
-
-  document.getElementById("closingPreview").innerHTML = `
-    <strong>Date:</strong> ${today}<br/>
-    <strong>Total Sales:</strong> KSh ${totalSales.toLocaleString()} (${todaysSales.length} transactions)<br/>
-    <strong>Gross Profit:</strong> KSh ${totalProfit.toLocaleString()} | <strong>Expenses:</strong> KSh ${totalExp.toLocaleString()}<br/>
-    <strong>Net Cashflow:</strong> KSh ${(totalSales - totalExp).toLocaleString()}<br/>
-    <strong>Closing Stock Count:</strong> ${totalUnits} total units across ${state.items.length} products
-  `;
-
-  const historyList = document.getElementById("closingHistoryList");
-  if (state.closings.length === 0) {
-    historyList.innerHTML = `<p class="muted">No saved daily closing records yet. Tap the button above at the end of the day to save a snapshot.</p>`;
-    return;
-  }
-
-  historyList.innerHTML = state.closings.slice().reverse().map(c => `
-    <div class="item-row">
-      <div class="item-info">
-        <h4>📅 ${c.date} (${c.savedAt})</h4>
-        <p>Sales: KSh ${c.totalSales.toLocaleString()} • Profit: KSh ${c.totalProfit.toLocaleString()} • Stock: ${c.totalUnits} pcs</p>
-      </div>
-      <button class="btn-small" onclick="viewClosing(${c.id})">View</button>
-    </div>
-  `).join("");
-}
-
-function saveDailyClosing() {
-  const today = todayStr();
-  const todaysSales = state.sales.filter(s => s.date === today);
-  const todaysExp = state.expenses.filter(e => e.date === today);
-  const totalSales = todaysSales.reduce((a, b) => a + b.total, 0);
-  const totalProfit = todaysSales.reduce((a, b) => a + b.profit, 0);
-  const totalExp = todaysExp.reduce((a, b) => a + b.amount, 0);
-  const totalUnits = state.items.reduce((a, b) => a + b.stock, 0);
-
-  const snapshot = {
-    id: Date.now(),
-    date: today,
-    savedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    totalSales,
-    totalProfit,
-    totalExp,
-    totalUnits,
-    salesLog: todaysSales,
-    closingStock: state.items.map(i => ({ name: i.name, stock: i.stock, sellPrice: i.sellPrice }))
-  };
-
-  // Replace if already saved today, or append
-  const existingIdx = state.closings.findIndex(c => c.date === today);
-  if (existingIdx >= 0) {
-    if (!confirm("A closing record for today already exists. Overwrite it with current numbers?")) return;
-    state.closings[existingIdx] = snapshot;
-  } else {
-    state.closings.push(snapshot);
-  }
-
-  saveState();
-  renderClosing();
-  alert("Daily closing stock and sales saved for " + today + "!");
-}
-
-function viewClosing(id) {
-  const rec = state.closings.find(c => c.id === id);
-  if (!rec) return;
-  document.getElementById("viewClosingTitle").textContent = "Closing Report: " + rec.date;
-  const stockRows = rec.closingStock.map(s =>
-    `<tr><td>${s.name}</td><td>${s.stock} pcs</td><td>KSh ${(s.stock * s.sellPrice).toLocaleString()}</td></tr>`
-  ).join("");
-
-  document.getElementById("viewClosingBody").innerHTML = `
-    <p><strong>Saved At:</strong> ${rec.savedAt}</p>
-    <p><strong>Total Sales:</strong> KSh ${rec.totalSales.toLocaleString()}</p>
-    <p><strong>Gross Profit:</strong> KSh ${rec.totalProfit.toLocaleString()}</p>
-    <p><strong>Expenses:</strong> KSh ${rec.totalExp.toLocaleString()}</p>
-    <hr style="margin:10px 0;border:none;border-top:1px solid #e5ece8;" />
-    <strong>Closing Stock Snapshot:</strong>
-    <table class="report-table">
-      <thead><tr><th>Item</th><th>Closing Qty</th><th>Stock Value</th></tr></thead>
-      <tbody>${stockRows}</tbody>
-    </table>
-  `;
-  openModal("viewClosingModal");
-}
-
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "duka-backup-" + todayStr() + ".json";
-  a.click();
-}
-
-function renderAll() {
-  document.getElementById("todayDate").textContent = new Date().toDateString();
-  renderDashboard();
-  renderInventory();
-  renderDeniAndExpenses();
-  renderClosing();
-}
-
-renderAll();
