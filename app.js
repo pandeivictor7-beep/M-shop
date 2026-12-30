@@ -266,3 +266,5 @@ function renderDeniAndExpenses() {
       <div class="item-row">
         <div class="item-info">
           <h4>${d.customer} — KSh ${d.amount.toLocaleString()}</h4>
+          <p>${d.note} • ${d.date}</p>
+        </div>
